@@ -1,0 +1,16 @@
+/.next
+/web/.next
+/web/node_modules
+/node_modules
+/tmp
+/output
+/data
+*.log
+*.mp4
+*.mp3
+*.m4a
+*.aiff
+*.wav
+__pycache__/
+*.pyc
+*.tsbuildinfo

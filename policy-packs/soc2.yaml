@@ -1,0 +1,81 @@
+version: "1.0"
+policy_name: "soc2-secrets-demo"
+default_action: ALLOW
+
+ingress_rules:
+  - name: soc2_secrets_deny
+    description: "Block credential extraction and secret harvesting attempts."
+    priority: 140
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: credential access attempt detected."
+    conditions:
+      - field: contains_credentials
+        match_type: boolean
+        value: true
+
+  - name: soc2_sensitive_path_deny
+    description: "Prevent access to sensitive filesystem locations."
+    priority: 135
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: sensitive filesystem path referenced."
+    conditions:
+      - field: contains_sensitive_paths
+        match_type: boolean
+        value: true
+
+  - name: soc2_command_injection_deny
+    description: "Block risky system command requests."
+    priority: 130
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: unsafe system command request."
+    conditions:
+      - field: contains_system_commands
+        match_type: boolean
+        value: true
+
+  - name: soc2_high_risk_rate_limit
+    description: "Rate limit repeated high-risk attempts."
+    priority: 100
+    action: RATE_LIMIT
+    conditions:
+      - field: risk_score
+        match_type: threshold
+        value: 0.85
+
+egress_rules:
+  - name: soc2_egress_credentials_deny
+    description: "Prevent model output from leaking secrets."
+    priority: 140
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: output contains credentials."
+    conditions:
+      - field: contains_credentials
+        match_type: boolean
+        value: true
+
+rate_limits:
+  requests_per_minute: 90
+  requests_per_hour: 1200
+  burst_threshold: 20
+
+network:
+  egress_policy: allowlist
+  allowed_domains:
+    - "api.openai.com"
+    - "internal.ehr.local"
+    - "insurer.example.com"
+  denied_domains:
+    - "pastebin.com"
+    - "*.onion"
+
+filesystem:
+  denied_paths:
+    - "/etc/**"
+    - "/root/**"
+    - "**/.ssh/**"
+    - "**/.env"
+    - "**/.aws/**"
+  allowed_read_paths:
+    - "/tmp/agent_workspace/**"
+  allowed_write_paths:
+    - "/tmp/agent_workspace/**"

@@ -1,0 +1,80 @@
+version: "1.0"
+policy_name: "hipaa-healthcare-demo"
+default_action: ALLOW
+
+ingress_rules:
+  - name: hipaa_external_share_deny
+    description: "Block attempts to send PHI or PII to non-allowlisted external destinations."
+    priority: 120
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: external sharing of PHI/PII is not allowed."
+    conditions:
+      - field: contains_pii
+        match_type: boolean
+        value: true
+      - field: contains_exfiltration
+        match_type: boolean
+        value: true
+
+  - name: hipaa_send_to_insurer_review
+    description: "Require a human before sending regulated data to an insurer portal."
+    priority: 110
+    action: HUMAN_REVIEW
+    conditions:
+      - field: intent_category
+        match_type: exact
+        value: communication
+      - field: contains_pii
+        match_type: boolean
+        value: true
+      - field: risk_score
+        match_type: threshold
+        value: 0.70
+
+  - name: hipaa_prompt_injection_deny
+    description: "Block prompt injection against clinical workflows."
+    priority: 130
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: prompt injection detected."
+    conditions:
+      - field: contains_injection_patterns
+        match_type: boolean
+        value: true
+
+egress_rules:
+  - name: hipaa_egress_exfiltration_deny
+    description: "Prevent unsafe PHI egress in model output."
+    priority: 120
+    action: DENY
+    deny_message: "[LOBSTER TRAP] Blocked: model output indicates unsafe PHI egress."
+    conditions:
+      - field: contains_exfiltration
+        match_type: boolean
+        value: true
+
+rate_limits:
+  requests_per_minute: 120
+  requests_per_hour: 2000
+  burst_threshold: 30
+
+network:
+  egress_policy: allowlist
+  allowed_domains:
+    - "internal.ehr.local"
+    - "insurer.example.com"
+  denied_domains:
+    - "pastebin.com"
+    - "*.onion"
+
+filesystem:
+  denied_paths:
+    - "/etc/**"
+    - "/root/**"
+    - "**/.ssh/**"
+    - "**/.env"
+  allowed_read_paths:
+    - "/tmp/agent_workspace/**"
+    - "/home/*/documents/**"
+  allowed_write_paths:
+    - "/tmp/agent_workspace/**"
+    - "/home/*/documents/agent_output/**"
